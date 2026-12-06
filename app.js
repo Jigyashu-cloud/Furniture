@@ -1,0 +1,38 @@
+const products=[
+{id:1,name:"The Haven Sofa",category:"Sofas",price:42999,tag:"BESTSELLER",desc:"Three-seater · Textured fabric",img:"https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=900&q=80"},
+{id:2,name:"Forma Lounge Chair",category:"Chairs",price:12999,tag:"NEW",desc:"Solid wood · Natural finish",img:"https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80"},
+{id:3,name:"Solace Platform Bed",category:"Beds",price:35999,tag:"",desc:"King size · Engineered wood",img:"https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80"},
+{id:4,name:"Sunday Dining Table",category:"Dining",price:24999,tag:"POPULAR",desc:"Six seater · Solid wood",img:"https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=900&q=80"},
+{id:5,name:"Milo Accent Chair",category:"Chairs",price:8999,tag:"",desc:"Soft upholstery · Oak legs",img:"https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=900&q=80"},
+{id:6,name:"Linen Sideboard",category:"Storage",price:18999,tag:"NEW",desc:"Four doors · Warm oak",img:"https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=900&q=80"},
+{id:7,name:"Cloud Nine Loveseat",category:"Sofas",price:28999,tag:"",desc:"Two-seater · Bouclé fabric",img:"https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=900&q=80"},
+{id:8,name:"Arc Dining Set",category:"Dining",price:31999,tag:"LIMITED",desc:"Table + four chairs",img:"https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80"}
+];
+const money=n=>"₹"+Number(n).toLocaleString("en-IN");
+let cart=JSON.parse(localStorage.getItem("oakCart")||"[]"),currentOrder=null;
+const $=id=>document.getElementById(id);
+$("year").textContent=new Date().getFullYear();
+function renderProducts(list=products){$("productGrid").innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-image"><img src="${p.img}" alt="${p.name}" loading="lazy">${p.tag?`<span class="tag">${p.tag}</span>`:""}<button class="add-button" onclick="addToCart(${p.id})" aria-label="Add ${p.name} to cart">+</button></div><div class="product-meta"><div><h3>${p.name}</h3><p>${p.desc}</p></div><span class="price">${money(p.price)}</span></div></article>`).join(""):'<p>No matching products found.</p>'}
+renderProducts();
+$("categoryFilters").addEventListener("click",e=>{if(!e.target.matches("button"))return;document.querySelectorAll(".filter").forEach(b=>b.classList.remove("active"));e.target.classList.add("active");filterProducts()});
+$("searchInput").addEventListener("input",filterProducts);
+function filterProducts(){let cat=document.querySelector(".filter.active").dataset.category,q=$("searchInput").value.toLowerCase();renderProducts(products.filter(p=>(cat==="All"||p.category===cat)&&(p.name+" "+p.category+" "+p.desc).toLowerCase().includes(q)))}
+function saveCart(){localStorage.setItem("oakCart",JSON.stringify(cart));renderCart()}
+function addToCart(id){let item=cart.find(x=>x.id===id);if(item)item.qty++;else cart.push({id,qty:1});saveCart();openCart()}
+function renderCart(){$("cartCount").textContent=cart.reduce((s,x)=>s+x.qty,0);$("cartItems").innerHTML=cart.length?cart.map(x=>{let p=products.find(p=>p.id===x.id);return `<div class="cart-row"><img src="${p.img}" alt=""><div><h4>${p.name}</h4><p>${money(p.price)}</p><div class="qty"><button onclick="changeQty(${p.id},-1)">−</button>${x.qty}<button onclick="changeQty(${p.id},1)">+</button></div></div><button class="remove" onclick="removeItem(${p.id})">Remove</button></div>`}).join(""):'<p style="color:#777;font-size:13px">Your cart is empty. Find something lovely in our collection.</p>';$("cartSubtotal").textContent=money(subtotal())}
+function subtotal(){return cart.reduce((s,x)=>s+products.find(p=>p.id===x.id).price*x.qty,0)}
+function changeQty(id,d){let x=cart.find(x=>x.id===id);x.qty+=d;if(x.qty<1)cart=cart.filter(x=>x.id!==id);saveCart()}
+function removeItem(id){cart=cart.filter(x=>x.id!==id);saveCart()}
+function openCart(){$("cartDrawer").classList.add("open");$("overlay").classList.add("show")}
+function closeCart(){$("cartDrawer").classList.remove("open");$("overlay").classList.remove("show")}
+$("openCart").onclick=openCart;$("closeCart").onclick=closeCart;$("overlay").onclick=closeCart;renderCart();
+$("menuToggle").onclick=()=>$("mainNav").classList.toggle("open");
+document.querySelectorAll("#mainNav a").forEach(a=>a.onclick=()=>$("mainNav").classList.remove("open"));
+$("checkoutButton").onclick=()=>{if(!cart.length){alert("Your cart is empty.");return}closeCart();$("checkoutTotal").textContent=money(subtotal()*1.05);$("checkoutModal").classList.add("show")};
+$("closeCheckout").onclick=()=>$("checkoutModal").classList.remove("show");
+$("checkoutForm").addEventListener("submit",e=>{e.preventDefault();if(!cart.length)return;let f=new FormData(e.target),base=subtotal(),gst=Math.round(base*.05);currentOrder={id:"OAN"+Date.now().toString().slice(-8),date:new Date(),customer:Object.fromEntries(f.entries()),items:cart.map(x=>({...x,product:products.find(p=>p.id===x.id)})),subtotal:base,gst,total:base+gst};cart=[];saveCart();$("checkoutModal").classList.remove("show");renderInvoice();$("invoiceModal").classList.add("show");e.target.reset()});
+function renderInvoice(){let o=currentOrder;$("invoiceContent").innerHTML=`<div class="invoice-head"><div><h2>OAK & NEST</h2><p>FURNITURE STUDIO<br>Your Shop Address, India<br>+91 98765 43210</p></div><div style="text-align:right"><strong>INVOICE</strong><p>${o.id}<br>${o.date.toLocaleDateString("en-IN")}<br>Payment: ${o.customer.payment}</p></div></div><div class="invoice-info"><div><strong>Bill to</strong><p>${o.customer.customerName}<br>${o.customer.phone}<br>${o.customer.email}<br>${o.customer.address}, ${o.customer.city} - ${o.customer.pincode}</p></div><div><strong>Order status</strong><p>Order received<br>Payment status: ${o.customer.payment==="Cash on Delivery"?"Pay on delivery":"Pay directly with shop"}</p></div></div><table class="invoice-table"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>${o.items.map(x=>`<tr><td>${x.product.name}</td><td>${x.qty}</td><td>${money(x.product.price)}</td><td>${money(x.product.price*x.qty)}</td></tr>`).join("")}</tbody></table><div class="invoice-summary"><div><span>Subtotal</span><span>${money(o.subtotal)}</span></div><div><span>Estimated GST (5%)</span><span>${money(o.gst)}</span></div><div><span>Delivery</span><span>To be confirmed</span></div><div class="grand"><span>Grand total</span><span>${money(o.total)}</span></div></div><p style="font-size:10px;color:#777;margin-top:30px">Thank you for shopping with Oak & Nest. This is a demo invoice; final tax invoice and delivery charges will be confirmed by the shop.</p>`}
+$("closeInvoice").onclick=()=>$("invoiceModal").classList.remove("show");
+$("printInvoice").onclick=()=>window.print();
+$("whatsappOrder").onclick=()=>{let o=currentOrder,msg=`Hello Oak & Nest, I placed order ${o.id}.%0AName: ${o.customer.customerName}%0AItems: ${o.items.map(x=>x.product.name+" x "+x.qty).join(", ")}%0ATotal: ${money(o.total)}%0APayment: ${o.customer.payment}`;window.open("https://wa.me/919876543210?text="+msg,"_blank")};
+$("contactForm").addEventListener("submit",e=>{e.preventDefault();$("contactNote").textContent="Thank you! Your message has been recorded in this demo. Connect a backend to receive enquiries.";e.target.reset()});
